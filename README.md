@@ -32,3 +32,4 @@ Si `claude` no se reconoce en ese ordenador, instala Claude Code para terminal (
 
 1. Sube `version` en `git-graph/.claude-plugin/plugin.json`, en `.claude-plugin/marketplace.json` y la constante `VERSION` de `git-graph/hooks/register.tsx` (las tres iguales).
 2. `git commit` y `git push` a `main`.
+3. Para usarla ya en el ordenador de desarrollo: `claude plugin update git-graph@mis-plugins` y `/reload-plugins` (la app de escritorio carga la copia instalada, no la carpeta, aunque el marketplace sea de carpeta). El botón **Actualizar** del panel también lo hace.
