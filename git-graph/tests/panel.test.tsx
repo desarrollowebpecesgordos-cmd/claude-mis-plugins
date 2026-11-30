@@ -211,17 +211,19 @@ test('busqueda manual sin acceso a GitHub: muestra el error', async ($, on) => {
   await ui.unmount()
 })
 
-test('ajustes: el marketplace de GitHub se actualiza solo; el de carpeta no se toca', async () => {
-  type Mk = Record<string, { autoUpdate?: boolean } | undefined>
-  const con = (fuente: string, extra: Record<string, unknown> = {}) =>
-    conAutoUpdate({
-      extraKnownMarketplaces: { 'mis-plugins': { source: { source: fuente, repo: 'x/y' }, ...extra }, otro: { source: { source: 'github' } } },
-    }).extraKnownMarketplaces as Mk
-  expect(con('github')['mis-plugins']?.autoUpdate).toBe(true)
-  expect(con('github').otro?.autoUpdate).toBeUndefined()
-  expect(con('directory')['mis-plugins']?.autoUpdate).toBeUndefined()
-  // Si alguien lo apago a mano, se respeta
-  expect(con('github', { autoUpdate: false })['mis-plugins']?.autoUpdate).toBe(false)
+test('activar actualizacion automatica: solo toca este marketplace y conserva lo demas', async () => {
+  type Mk = Record<string, { autoUpdate?: boolean; installLocation?: string } | undefined>
+  const antes = JSON.stringify({
+    'mis-plugins': { source: { source: 'github', repo: 'x/y' }, installLocation: 'C:\\m', autoUpdate: false },
+    otro: { source: { source: 'github' } },
+  })
+  const despues = JSON.parse(conAutoUpdate(antes)) as Mk
+  expect(despues['mis-plugins']?.autoUpdate).toBe(true)
+  expect(despues['mis-plugins']?.installLocation).toBe('C:\\m')
+  expect(despues.otro?.autoUpdate).toBeUndefined()
+  // Sin este marketplace no se cambia nada
+  const sin = JSON.stringify({ otro: {} })
+  expect(conAutoUpdate(sin)).toBe(sin)
 })
 
 test('commit con mensaje: solo lo preparado y en la carpeta del repo', async ($, on) => {

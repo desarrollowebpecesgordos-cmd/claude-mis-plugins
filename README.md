@@ -24,7 +24,7 @@ Si `claude` no se reconoce en ese ordenador, instala Claude Code para terminal (
 
 ## Actualizaciones
 
-- Cada nueva versión que se sube a `main` llega sola a los demás ordenadores: Claude Code revisa el marketplace unos minutos después del primer mensaje de cada sesión y la nueva versión se carga con `/reload-plugins` o al siguiente arranque. El propio plugin activa la actualización automática de este marketplace; si algún ordenador no se actualiza solo, actívala a mano en `/plugin` → *Marketplaces* → `mis-plugins` → *Enable auto-update*.
+- Cada nueva versión que se sube a `main` llega sola a los demás ordenadores: Claude Code revisa el marketplace unos minutos después del primer mensaje de cada sesión y la nueva versión se carga con `/reload-plugins` o al siguiente arranque. En un ordenador recién instalado la actualización automática viene desactivada: el panel lo avisa con el botón **Activar actualización automática** (también se puede en `/plugin` → *Marketplaces* → `mis-plugins` → *Enable auto-update*).
 - Las actualizaciones en segundo plano usan las credenciales de git guardadas en el ordenador (en Windows, Git Credential Manager), sin preguntar nada: ese ordenador tiene que haber accedido antes a GitHub con esta cuenta.
 - En el panel Git Graph hay un botón **Buscar actualizaciones**; si hay una versión nueva aparece **Actualizar a vX.Y.Z**.
 

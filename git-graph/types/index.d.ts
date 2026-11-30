@@ -74,6 +74,8 @@ declare module 'claude-code' {
       ramasRepo: Record<string, Rama[]>
       // Comprobacion de nuevas versiones de Git Graph
       actualizacion: Actualizacion
+      // ¿Este ordenador se actualiza solo? ('na' = no aplica)
+      autoActualizar: 'si' | 'no' | 'na'
     }
   }
 }

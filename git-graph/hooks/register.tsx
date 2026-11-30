@@ -6,7 +6,7 @@ import type { Actualizacion, Archivo, Cambios, Fila, Grafo, Rama, Repo, Tramo } 
 const PANEL = 'git-graph'
 const TITULO = 'Git Graph'
 // Debe coincidir con "version" de plugin.json y de marketplace.json (se ve en el panel)
-const VERSION = '0.5.3'
+const VERSION = '0.5.4'
 // Marketplace (repositorio de GitHub) del que se instala y se actualiza
 const MARKETPLACE = 'mis-plugins'
 const ID_PLUGIN = `git-graph@${MARKETPLACE}`
@@ -29,6 +29,7 @@ const nCommitAtom = atom({ plugin: 'git-graph', key: 'nCommit' } as const, 0)
 const selectorAtom = atom({ plugin: 'git-graph', key: 'selectorRepo' } as const, {})
 const ramasAtom = atom({ plugin: 'git-graph', key: 'ramasRepo' } as const, {})
 const actualizacionAtom = atom({ plugin: 'git-graph', key: 'actualizacion' } as const, { estado: 'nada' } as Actualizacion)
+const autoAtom = atom({ plugin: 'git-graph', key: 'autoActualizar' } as const, 'na' as 'si' | 'no' | 'na')
 // Ramas que se listan como mucho en cada grupo del selector
 const MAX_RAMAS = 40
 
@@ -636,7 +637,9 @@ async function conectadas($: EngineInterface): Promise<number> {
 // De donde se carga el plugin: la carpeta del marketplace (un clon de git en
 // ambos casos). `carpeta` = el ordenador de desarrollo lee el plugin
 // directamente de su repo; `github` = instalado desde el marketplace de GitHub.
-type Origen = { modo: 'carpeta' | 'github'; carpeta: string }
+// `conocidos` = ruta de known_marketplaces.json (registro de marketplaces de Claude Code)
+type Origen = { modo: 'carpeta' | 'github'; carpeta: string; conocidos?: string }
+type Conocido = { installLocation?: string; source?: { source?: string }; autoUpdate?: boolean }
 
 async function origenPlugin($: EngineInterface): Promise<Origen | null> {
   const raiz = normalizar($.plugin.root)
@@ -644,14 +647,11 @@ async function origenPlugin($: EngineInterface): Promise<Origen | null> {
   // Leido directamente de su carpeta (dentro del repo del marketplace): git
   // funciona desde cualquier subcarpeta del repo
   if (i === -1) return { modo: 'carpeta', carpeta: raiz }
+  const conocidos = `${raiz.slice(0, i)}/plugins/known_marketplaces.json`
   try {
-    const conocidos = JSON.parse(await $.fs.read(`${raiz.slice(0, i)}/plugins/known_marketplaces.json`)) as Record<
-      string,
-      { installLocation?: string; source?: { source?: string } } | undefined
-    >
-    const m = conocidos[MARKETPLACE]
+    const m = (JSON.parse(await $.fs.read(conocidos)) as Record<string, Conocido | undefined>)[MARKETPLACE]
     if (!m?.installLocation) return null
-    return { modo: m.source?.source === 'directory' ? 'carpeta' : 'github', carpeta: normalizar(m.installLocation) }
+    return { modo: m.source?.source === 'directory' ? 'carpeta' : 'github', carpeta: normalizar(m.installLocation), conocidos }
   } catch {
     return null
   }
@@ -745,14 +745,51 @@ async function actualizarPlugin($: EngineInterface): Promise<void> {
   }
 }
 
-// Ajustes: el marketplace de GitHub de este plugin se actualiza solo (al
-// arrancar Claude Code). Solo toca una entrada que ya exista y no lo diga.
-export function conAutoUpdate(s: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
-  const extra = s.extraKnownMarketplaces as Record<string, Record<string, unknown> | undefined> | undefined
-  const m = extra?.[MARKETPLACE]
-  const fuente = m?.source as { source?: string } | undefined
-  if (!m || fuente?.source !== 'github' || m.autoUpdate !== undefined) return s
-  return { ...s, extraKnownMarketplaces: { ...extra, [MARKETPLACE]: { ...m, autoUpdate: true } } }
+// known_marketplaces.json con la actualizacion automatica de este marketplace
+// activada (lo mismo que hace el interruptor de /plugin → Marketplaces)
+export function conAutoUpdate(json: string): string {
+  const conocidos = JSON.parse(json) as Record<string, Conocido | undefined>
+  const m = conocidos[MARKETPLACE]
+  if (!m) return json
+  return JSON.stringify({ ...conocidos, [MARKETPLACE]: { ...m, autoUpdate: true } }, null, 2)
+}
+
+// ¿Se actualiza solo este ordenador? 'na' = no aplica (ordenador de desarrollo
+// o no se sabe). Manda el ajuste de settings.json; si no hay, el del registro.
+async function leerAuto($: EngineInterface): Promise<'si' | 'no' | 'na'> {
+  try {
+    const o = await origenPlugin($)
+    if (!o || o.modo !== 'github' || !o.conocidos) return 'na'
+    const extra = (await $.settings.read({ key: 'extraKnownMarketplaces' })) as Record<string, Conocido | undefined> | undefined
+    const enAjustes = extra?.[MARKETPLACE]?.autoUpdate
+    if (enAjustes !== undefined) return enAjustes ? 'si' : 'no'
+    const m = (JSON.parse(await $.fs.read(o.conocidos)) as Record<string, Conocido | undefined>)[MARKETPLACE]
+    return m?.autoUpdate ? 'si' : 'no'
+  } catch {
+    return 'na'
+  }
+}
+
+async function comprobarAuto($: EngineInterface): Promise<void> {
+  const v = await leerAuto($)
+  if ((await read($, autoAtom)) !== v) await update($, autoAtom, () => v)
+}
+
+// Boton: activa la actualizacion automatica en este ordenador
+async function activarAuto($: EngineInterface): Promise<void> {
+  try {
+    const o = await origenPlugin($)
+    if (!o?.conocidos) throw new Error('No encuentro el registro de marketplaces de Claude Code.')
+    await $.fs.write(o.conocidos, conAutoUpdate(await $.fs.read(o.conocidos)))
+    await comprobarAuto($)
+    $.ui.toast(
+      (await read($, autoAtom)) === 'si'
+        ? 'Git Graph se actualizará solo en este ordenador'
+        : `Sigue desactivada: quita "autoUpdate": false de "${MARKETPLACE}" en ~/.claude/settings.json`,
+    )
+  } catch (err) {
+    $.ui.toast(`No se pudo activar: ${err instanceof Error ? err.message : String(err)}`)
+  }
 }
 
 // Registra el comando, arranca los temporizadores y abre el panel; se
@@ -774,6 +811,7 @@ async function asegurarPanel($: EngineInterface, manual = false): Promise<string
     $.clock.every(60000, () => void arrancar($))
     // Version nueva de Git Graph: al abrir y cada pocas horas
     void buscarActualizacion($)
+    void comprobarAuto($)
     $.clock.every(CADA_COMPROBACION, () => void buscarActualizacion($))
   }
   if (colocado) return 'ya estaba abierto'
@@ -1049,7 +1087,7 @@ function cuerpoRepo($: EngineInterface, el: Elementos, repo: Repo, d: Datos) {
 }
 
 // Linea de version: boton para buscar actualizaciones y, si hay una nueva, para instalarla
-function lineaVersion($: EngineInterface, el: Elementos, a: Actualizacion) {
+function lineaVersion($: EngineInterface, el: Elementos, a: Actualizacion, auto: 'si' | 'no' | 'na') {
   const { Box, Text, Button } = el
   const nueva = a.estado === 'nueva' || (a.estado === 'error' && !!a.version && compararVersiones(a.version, VERSION) > 0)
   return (
@@ -1087,6 +1125,14 @@ function lineaVersion($: EngineInterface, el: Elementos, a: Actualizacion) {
         <Text dimColor size="footnote" wrap="wrap">
           {a.mensaje}
         </Text>
+      ) : null}
+      {auto === 'no' ? (
+        <Box flexDirection="row" gap={1} alignItems="center">
+          <Text color="#e2b93d" size="footnote">
+            Este ordenador no se actualiza solo.
+          </Text>
+          <Button key="auto" plain label="Activar actualización automática" onPress={() => activarAuto($)} />
+        </Box>
       ) : null}
     </Box>
   )
@@ -1130,7 +1176,7 @@ async function dibujarPanel($: EngineInterface, el: Elementos) {
         ) : null}
         <Button key="buscar" plain dimColor label="↻ Buscar repos" onPress={() => arrancar($)} />
       </Box>
-      {lineaVersion($, el, actualizacion)}
+      {lineaVersion($, el, actualizacion, await read($, autoAtom))}
       {repos.length === 0 ? <Text dimColor>No hay repositorios git en esta carpeta ni en sus subcarpetas.</Text> : null}
       {filas}
     </Box>
@@ -1179,12 +1225,6 @@ export const register: Register = on => {
     return res
   }).catch(($, e, next) => next(e))
 
-  // Que el marketplace de GitHub del plugin se actualice solo en cada ordenador
-  on('settings.read', async ($, e, next) => {
-    const r = await next(e)
-    if (e.source || !('value' in r) || !r.value) return r
-    return { value: conAutoUpdate(r.value) }
-  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Pane', requestId: PANEL }, async ($, e) => {
     if (e.surface === 'desktop' || e.surface === 'vscode' || e.surface === 'mobile') {
