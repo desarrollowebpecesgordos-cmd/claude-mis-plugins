@@ -5,9 +5,9 @@
   "plugins": [
     {
       "name": "git-graph",
-      "source": "./plugins/git-graph",
+      "source": "./git-graph",
       "description": "Panel Git Graph: cambios, commit, sincronizar, cambiar de rama y grafo de commits",
-      "version": "0.5.0"
+      "version": "0.5.1"
     }
   ]
 }

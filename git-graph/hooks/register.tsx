@@ -6,7 +6,7 @@ import type { Actualizacion, Archivo, Cambios, Fila, Grafo, Rama, Repo, Tramo } 
 const PANEL = 'git-graph'
 const TITULO = 'Git Graph'
 // Debe coincidir con "version" de plugin.json y de marketplace.json (se ve en el panel)
-const VERSION = '0.5.0'
+const VERSION = '0.5.1'
 // Marketplace (repositorio de GitHub) del que se instala y se actualiza
 const MARKETPLACE = 'mis-plugins'
 const ID_PLUGIN = `git-graph@${MARKETPLACE}`
@@ -632,8 +632,9 @@ type Origen = { modo: 'carpeta' | 'github'; carpeta: string }
 async function origenPlugin($: EngineInterface): Promise<Origen | null> {
   const raiz = normalizar($.plugin.root)
   const i = raiz.toLowerCase().indexOf('/plugins/cache/')
-  // Leido de la carpeta del marketplace: <marketplace>/plugins/git-graph
-  if (i === -1) return { modo: 'carpeta', carpeta: raiz.replace(/\/plugins\/[^/]+$/, '') }
+  // Leido directamente de su carpeta (dentro del repo del marketplace): git
+  // funciona desde cualquier subcarpeta del repo
+  if (i === -1) return { modo: 'carpeta', carpeta: raiz }
   try {
     const conocidos = JSON.parse(await $.fs.read(`${raiz.slice(0, i)}/plugins/known_marketplaces.json`)) as Record<
       string,

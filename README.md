@@ -30,5 +30,5 @@ Si `claude` no se reconoce en ese ordenador, instala Claude Code para terminal (
 
 ## Publicar una versión nueva (desde el ordenador de desarrollo)
 
-1. Sube `version` en `plugins/git-graph/.claude-plugin/plugin.json`, en `.claude-plugin/marketplace.json` y la constante `VERSION` de `plugins/git-graph/hooks/register.tsx` (las tres iguales).
+1. Sube `version` en `git-graph/.claude-plugin/plugin.json`, en `.claude-plugin/marketplace.json` y la constante `VERSION` de `git-graph/hooks/register.tsx` (las tres iguales).
 2. `git commit` y `git push` a `main`.
