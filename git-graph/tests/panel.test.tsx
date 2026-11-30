@@ -58,9 +58,14 @@ function simular(on: On, ent: Entorno) {
     aperturas.push('ui.open')
     return { value: { isPlaced: true } }
   })
-  on('session.surfaces', () => ({ value: ent.superficies ?? ['desktop'] }))
+  // Superficies conectadas: las iniciales y las que se conectan despues
+  const roster = [...(ent.superficies ?? ['desktop'])]
+  on('session.surfaces', () => ({ value: [...roster] }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('session.attach', (_, e) => ({ clientId: e.clientId }))
+  on('session.attach', (_, e) => {
+    if (!roster.includes(e.surface)) roster.push(e.surface)
+    return { clientId: e.clientId }
+  })
   on('session.cwd', () => ({ value: ent.cwd }))
   // El motor pasa las rutas ya resueltas al formato del sistema (C:\dev\a-app\.git)
   const comun = (p: string) => p.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '').replace(/\/+$/, '')
@@ -116,7 +121,7 @@ test('un solo repo: sale desplegado con cambios, commit y grafo', async ($, on) 
 })
 
 test('VS Code: no se abre solo ni lanza git; /git-graph lo abre a mano', async ($, on) => {
-  const { reloj, llamadas, aperturas } = simular(on, { ...UNO, superficies: ['vscode'] })
+  const { reloj, llamadas, aperturas } = simular(on, { ...UNO, superficies: [] })
   await $.session.start({ cwd: '/w', surface: null, isInteractive: false })
   await $.session.attach({ surface: 'vscode', clientId: 'vscode:default' })
   await reloj.settle()
@@ -133,13 +138,28 @@ test('VS Code: no se abre solo ni lanza git; /git-graph lo abre a mano', async (
 })
 
 test('app de escritorio: se abre al conectarse aunque la sesion empiece sin superficie', async ($, on) => {
-  const { reloj, aperturas } = simular(on, UNO)
+  const { reloj, aperturas } = simular(on, { ...UNO, superficies: [] })
   await $.session.start({ cwd: '/w', surface: null, isInteractive: false })
   await reloj.settle()
   expect(aperturas.length).toBe(0)
   await $.session.attach({ surface: 'desktop', clientId: 'desktop:default' })
   await reloj.settle()
   expect(aperturas.length).toBe(1)
+})
+
+test('/reload-plugins en la app de escritorio: se vuelve a abrir sin esperar a nada', async ($, on) => {
+  // La app ya estaba conectada: al recargar no llega session.attach
+  const { reloj, aperturas } = simular(on, { ...UNO, superficies: ['desktop'] })
+  await $.session.start({ cwd: '/w', surface: null, isInteractive: false })
+  await reloj.settle()
+  expect(aperturas.length).toBe(1)
+})
+
+test('/reload-plugins en VS Code: sigue sin abrirse', async ($, on) => {
+  const { reloj, aperturas } = simular(on, { ...UNO, superficies: ['vscode'] })
+  await $.session.start({ cwd: '/w', surface: null, isInteractive: false })
+  await reloj.settle()
+  expect(aperturas.length).toBe(0)
 })
 
 test('actualizaciones: avisa de una version nueva, la instala y recarga', async ($, on) => {

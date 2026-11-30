@@ -6,7 +6,7 @@ import type { Actualizacion, Archivo, Cambios, Fila, Grafo, Rama, Repo, Tramo } 
 const PANEL = 'git-graph'
 const TITULO = 'Git Graph'
 // Debe coincidir con "version" de plugin.json y de marketplace.json (se ve en el panel)
-const VERSION = '0.5.1'
+const VERSION = '0.5.2'
 // Marketplace (repositorio de GitHub) del que se instala y se actualiza
 const MARKETPLACE = 'mis-plugins'
 const ID_PLUGIN = `git-graph@${MARKETPLACE}`
@@ -620,6 +620,15 @@ async function enVscode($: EngineInterface): Promise<boolean> {
   }
 }
 
+// Cuantas superficies (terminal, app, VS Code, movil) dibujan ya la sesion
+async function conectadas($: EngineInterface): Promise<number> {
+  try {
+    return (await $.session.surfaces()).length
+  } catch {
+    return 0
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Actualizaciones del propio plugin
 // ---------------------------------------------------------------------------
@@ -1126,9 +1135,11 @@ async function dibujarPanel($: EngineInterface, el: Elementos) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    // Sin superficie todavia (app de escritorio o VS Code): se espera a que se
-    // conecte (session.attach) para saber cual es
+    // Terminal: abrir ya. Sin superficie (la app de escritorio y VS Code
+    // arrancan asi): si ya hay alguna conectada (p. ej. tras /reload-plugins)
+    // se decide con ella; si no, se espera a que se conecte (session.attach)
     if (e.surface && e.surface !== 'vscode') void asegurarPanel($)
+    else if (!e.surface && (await conectadas($)) > 0) void asegurarPanel($)
     return next(e)
   })
 
