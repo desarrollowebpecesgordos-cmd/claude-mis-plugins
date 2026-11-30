@@ -1,0 +1,13 @@
+{
+  "name": "mis-plugins",
+  "owner": { "name": "Eduardo" },
+  "metadata": { "description": "Plugins propios instalados en local" },
+  "plugins": [
+    {
+      "name": "git-graph",
+      "source": "./plugins/git-graph",
+      "description": "Panel Git Graph: cambios, commit, sincronizar, cambiar de rama y grafo de commits",
+      "version": "0.5.0"
+    }
+  ]
+}

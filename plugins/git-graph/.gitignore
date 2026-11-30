@@ -1,0 +1,4 @@
+# Solo para comprobar tipos en local (lleva rutas de este equipo)
+tsconfig.json
+# Tipos que genera el motor al cargar el mod
+.claude-plugin/types/
