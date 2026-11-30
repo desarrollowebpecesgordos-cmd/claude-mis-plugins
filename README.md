@@ -20,9 +20,12 @@ claude plugin install git-graph@mis-plugins
 
 Después, reinicia Claude Code (o ejecuta `/reload-plugins` en una sesión abierta).
 
+Si `claude` no se reconoce en ese ordenador, instala Claude Code para terminal (`npm install -g @anthropic-ai/claude-code`) o haz lo mismo desde una sesión con `/plugin` → *Marketplaces* → *Add* (`desarrollowebpecesgordos-cmd/claude-mis-plugins`) y luego instala `git-graph`.
+
 ## Actualizaciones
 
-- Cada nueva versión que se sube a `main` llega sola a los demás ordenadores al arrancar Claude Code.
+- Cada nueva versión que se sube a `main` llega sola a los demás ordenadores: Claude Code revisa el marketplace unos minutos después del primer mensaje de cada sesión y la nueva versión se carga con `/reload-plugins` o al siguiente arranque. El propio plugin activa la actualización automática de este marketplace; si algún ordenador no se actualiza solo, actívala a mano en `/plugin` → *Marketplaces* → `mis-plugins` → *Enable auto-update*.
+- Las actualizaciones en segundo plano usan las credenciales de git guardadas en el ordenador (en Windows, Git Credential Manager), sin preguntar nada: ese ordenador tiene que haber accedido antes a GitHub con esta cuenta.
 - En el panel Git Graph hay un botón **Buscar actualizaciones**; si hay una versión nueva aparece **Actualizar a vX.Y.Z**.
 
 ## Publicar una versión nueva (desde el ordenador de desarrollo)
