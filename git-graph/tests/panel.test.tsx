@@ -58,6 +58,8 @@ function simular(on: On, ent: Entorno) {
     aperturas.push('ui.open')
     return { value: { isPlaced: true } }
   })
+  // El Claude Code que corre (lo usa el boton de actualizar)
+  on('env.get', () => ({ value: 'claude.exe' }))
   // Superficies conectadas: las iniciales y las que se conectan despues
   const roster = [...(ent.superficies ?? ['desktop'])]
   on('session.surfaces', () => ({ value: [...roster] }))
@@ -82,6 +84,7 @@ function simular(on: On, ent: Entorno) {
     if (a.includes('FETCH_HEAD:.claude-plugin/marketplace.json'))
       return { value: ok(JSON.stringify({ name: 'mis-plugins', plugins: [{ name: 'git-graph', version: ent.publicada }] })) }
     if (a === 'git pull --ff-only') return { value: ok('') }
+    if (/ plugin (marketplace )?update /.test(a)) return { value: ok('') }
     if (a.includes('--show-toplevel')) return { value: ent.toplevel ? ok(ent.toplevel + '\n') : fallo('fatal: not a git repository') }
     const repo = ent.repos[cwd]
     if (!repo) return { value: fallo('fatal: not a git repository') }
@@ -178,6 +181,8 @@ test('actualizaciones: avisa de una version nueva, la instala y recarga', async 
   await reloj.settle()
   // Ordenador de desarrollo (plugin leido de su carpeta): git pull y recarga
   expect(llamadas.some(l => l.endsWith(': git pull --ff-only'))).toBe(true)
+  // ...y se instala en la copia que carga Claude Code
+  expect(llamadas.some(l => l.endsWith(' plugin update git-graph@mis-plugins'))).toBe(true)
   expect(recargas).toContain('reload-plugins')
   expect(await ui.find({ type: 'Text', text: /Actualizado a v9\.9\.9/ })).toBeTruthy()
   await ui.unmount()

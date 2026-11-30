@@ -6,7 +6,7 @@ import type { Actualizacion, Archivo, Cambios, Fila, Grafo, Rama, Repo, Tramo } 
 const PANEL = 'git-graph'
 const TITULO = 'Git Graph'
 // Debe coincidir con "version" de plugin.json y de marketplace.json (se ve en el panel)
-const VERSION = '0.5.2'
+const VERSION = '0.5.3'
 // Marketplace (repositorio de GitHub) del que se instala y se actualiza
 const MARKETPLACE = 'mis-plugins'
 const ID_PLUGIN = `git-graph@${MARKETPLACE}`
@@ -715,13 +715,15 @@ async function actualizarPlugin($: EngineInterface): Promise<void> {
   try {
     const o = await origenPlugin($)
     if (!o) error = `No encuentro el marketplace "${MARKETPLACE}" en este ordenador.`
-    else if (o.modo === 'carpeta') {
-      // Ordenador de desarrollo: traer los commits nuevos a la carpeta del plugin
-      error = await paso($, ['git', 'pull', '--ff-only'], o.carpeta)
-    } else {
-      // El mismo Claude Code que esta corriendo (escritorio, terminal...)
+    else {
+      // Ordenador de desarrollo: antes, traer los commits nuevos a la carpeta
+      if (o.modo === 'carpeta') error = await paso($, ['git', 'pull', '--ff-only'], o.carpeta)
+      // Instalar la version nueva en la copia que carga Claude Code (la app de
+      // escritorio carga esa copia tambien con un marketplace de carpeta),
+      // con el mismo Claude Code que esta corriendo
       const claude = (await $.env.get('CLAUDE_CODE_EXECPATH')) || 'claude'
       error =
+        error ||
         (await paso($, [claude, 'plugin', 'marketplace', 'update', MARKETPLACE], o.carpeta)) ||
         (await paso($, [claude, 'plugin', 'update', ID_PLUGIN], o.carpeta))
     }
@@ -756,8 +758,9 @@ export function conAutoUpdate(s: Readonly<Record<string, unknown>>): Readonly<Re
 // Registra el comando, arranca los temporizadores y abre el panel; se
 // reintenta hasta que la app confirme que lo muestra. En VS Code solo se abre
 // a mano (/git-graph): ni panel automatico ni git en segundo plano.
-async function asegurarPanel($: EngineInterface, manual = false): Promise<void> {
-  if (!manual && !iniciado && (await enVscode($))) return
+// Devuelve lo que ha pasado al abrir el panel (para /git-graph)
+async function asegurarPanel($: EngineInterface, manual = false): Promise<string> {
+  if (!manual && !iniciado && (await enVscode($))) return 'en VS Code no se abre solo'
   if (!iniciado) {
     iniciado = true
     try {
@@ -773,13 +776,14 @@ async function asegurarPanel($: EngineInterface, manual = false): Promise<void> 
     void buscarActualizacion($)
     $.clock.every(CADA_COMPROBACION, () => void buscarActualizacion($))
   }
-  if (!colocado) {
-    try {
-      const r = await $.ui.open({ id: PANEL, title: TITULO })
-      colocado = r.isPlaced
-    } catch {
-      colocado = false
-    }
+  if (colocado) return 'ya estaba abierto'
+  try {
+    const r = await $.ui.open({ id: PANEL, title: TITULO })
+    colocado = r.isPlaced
+    return r.isPlaced ? 'abierto' : `la app no lo coloca todavía (${'reason' in r ? String(r.reason) : 'sin motivo'})`
+  } catch (err) {
+    colocado = false
+    return `la app rechaza el panel: ${err instanceof Error ? err.message : String(err)}`
   }
 }
 
@@ -1158,9 +1162,10 @@ export const register: Register = on => {
 
   on('command.run', { command: 'git-graph' }, async $ => {
     colocado = false
-    await asegurarPanel($, true)
+    const estado = await asegurarPanel($, true)
     void arrancar($)
-    return { text: 'Panel Git Graph abierto.' }
+    const donde = (await $.session.surfaces().catch(() => [] as const)).join(', ') || 'ninguna'
+    return { text: `Git Graph v${VERSION}: ${estado}. Superficies: ${donde}.` }
   })
 
   // Tras un comando git o una edicion de Claude, refrescar
@@ -1183,7 +1188,14 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANEL }, async ($, e) => {
     if (e.surface === 'desktop' || e.surface === 'vscode' || e.surface === 'mobile') {
-      return dibujarPanel($, $.ui.resolve(e) as Elementos)
+      const el = $.ui.resolve(e) as Elementos
+      try {
+        return await dibujarPanel($, el)
+      } catch (err) {
+        // Mejor un aviso que un panel en blanco
+        const { Text } = el
+        return <Text color="red" wrap="wrap">{`Git Graph v${VERSION} no se ha podido dibujar: ${err instanceof Error ? err.message : String(err)}`}</Text>
+      }
     }
 
     // Terminal: un resumen por repositorio
