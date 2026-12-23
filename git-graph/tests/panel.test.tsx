@@ -125,6 +125,20 @@ test('un solo repo: sale desplegado con cambios, commit y grafo', async ($, on) 
   await ui.unmount()
 })
 
+test('mismos commits con otro formato de fecha: el grafo guardado se sustituye', async ($, on) => {
+  const repo: Repo = { status: STATUS, log: LOG.replace(/ 16:03/g, '') }
+  const { reloj } = simular(on, { ...UNO, repos: { '/w': repo } })
+  await $.session.start({ cwd: '/w', surface: 'desktop', isInteractive: true })
+  await reloj.settle()
+  const ui = await $.ui.mount({ ...PANEL, surface: 'desktop' })
+  expect(String((await ui.find({ type: 'Svg' }))?.props.source)).not.toContain('16:03')
+  repo.log = LOG
+  await ui.press({ key: 'buscar' })
+  await reloj.settle()
+  expect(String((await ui.find({ type: 'Svg' }))?.props.source)).toContain('16:03')
+  await ui.unmount()
+})
+
 test('VS Code: no se abre solo ni lanza git; /git-graph lo abre a mano', async ($, on) => {
   const { reloj, llamadas, aperturas } = simular(on, { ...UNO, superficies: [] })
   await $.session.start({ cwd: '/w', surface: null, isInteractive: false })

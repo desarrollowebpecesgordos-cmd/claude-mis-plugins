@@ -6,7 +6,7 @@ import type { Actualizacion, Archivo, Cambios, Fila, Grafo, Rama, Repo, Tramo } 
 const PANEL = 'git-graph'
 const TITULO = 'Git Graph'
 // Debe coincidir con "version" de plugin.json y de marketplace.json (se ve en el panel)
-const VERSION = '0.5.5'
+const VERSION = '0.5.6'
 // Marketplace (repositorio de GitHub) del que se instala y se actualiza
 const MARKETPLACE = 'mis-plugins'
 const ID_PLUGIN = `git-graph@${MARKETPLACE}`
@@ -422,7 +422,9 @@ async function refrescarGrafo($: EngineInterface, repo: Repo): Promise<void> {
       nuevo = { filas: [], columnas: 1, rama: '', error: log.stderr.trim() || 'Sin commits todavía', firma: 'error' }
     } else {
       const { filas, columnas } = calcularGrafo(parsear(log.stdout))
-      const firma = `${todas}|${limite}|` + filas.map(f => f.hash + f.refs.join()).join(';')
+      // Con la version y la fecha: el grafo guardado en la sesion por una version
+      // anterior del plugin se sustituye aunque los commits sean los mismos
+      const firma = `${VERSION}|${todas}|${limite}|` + filas.map(f => f.hash + f.fecha + f.refs.join()).join(';')
       nuevo = { filas, columnas, rama: rama.stdout.trim(), firma }
     }
     const actual = (await read($, grafosAtom))[repo.id]
