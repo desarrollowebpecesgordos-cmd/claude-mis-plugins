@@ -7,7 +7,7 @@
       "name": "git-graph",
       "source": "./git-graph",
       "description": "Panel Git Graph: cambios, commit, sincronizar, cambiar de rama y grafo de commits",
-      "version": "0.5.4"
+      "version": "0.5.5"
     }
   ]
 }

@@ -6,7 +6,7 @@ import type { Actualizacion, Archivo, Cambios, Fila, Grafo, Rama, Repo, Tramo } 
 const PANEL = 'git-graph'
 const TITULO = 'Git Graph'
 // Debe coincidir con "version" de plugin.json y de marketplace.json (se ve en el panel)
-const VERSION = '0.5.4'
+const VERSION = '0.5.5'
 // Marketplace (repositorio de GitHub) del que se instala y se actualiza
 const MARKETPLACE = 'mis-plugins'
 const ID_PLUGIN = `git-graph@${MARKETPLACE}`
@@ -249,7 +249,11 @@ function svgBloque(filas: Fila[], columnas: number): string {
     // recorta para dejarles sitio detras
     const etiquetas = simplificarRefs(f.refs)
     const asunto = recortar(f.asunto, etiquetas.length ? MAX_ASUNTO_CON_REFS : 90)
-    partes.push(`<text x="${tx}" y="${ym + 4}" class="${esHead ? 'sh' : 's'}">${esc(asunto)}</text>`)
+    const autoria = esc(`${f.autor} · ${f.fecha}`)
+    // Sin etiquetas, el autor y la fecha van seguidos al asunto (sin hueco estimado),
+    // para que la hora quepa tambien en los asuntos largos
+    const detras = etiquetas.length ? '' : `<tspan dx="12" class="a">${autoria}</tspan>`
+    partes.push(`<text x="${tx}" y="${ym + 4}"><tspan class="${esHead ? 'sh' : 's'}">${esc(asunto)}</tspan>${detras}</text>`)
     let px = tx + Math.round(asunto.length * (esHead ? 7.4 : 7)) + 8
 
     // Etiquetas de ramas/tags, compactadas
@@ -264,8 +268,8 @@ function svgBloque(filas: Fila[], columnas: number): string {
       px += w + 4
     }
 
-    // Autor y fecha al final (lo que no quepa lo recorta el propio marco)
-    partes.push(`<text x="${px + 4}" y="${ym + 4}" class="a">${esc(`${f.autor} · ${f.fecha}`)}</text>`)
+    // Autor, fecha y hora al final (lo que no quepa lo recorta el propio marco)
+    if (etiquetas.length) partes.push(`<text x="${px + 4}" y="${ym + 4}" class="a">${autoria}</text>`)
     // Zona con tooltip (hash, fecha, autor y mensaje completo)
     partes.push(
       `<rect x="0" y="${y0}" width="100%" height="${FILA}" class="h"><title>${esc(
@@ -407,7 +411,7 @@ async function refrescarGrafo($: EngineInterface, repo: Repo): Promise<void> {
     const limite = (await read($, limiteAtom))[repo.id] ?? PASO
     const todas = await read($, todasAtom)
     const args = [
-      'git', '-c', 'core.quotepath=off', 'log', '--topo-order', '--date=format:%d/%m/%Y',
+      'git', '-c', 'core.quotepath=off', 'log', '--topo-order', '--date=format:%d/%m/%Y %H:%M',
       '--format=%H%x1f%P%x1f%an%x1f%ad%x1f%D%x1f%s', `-n${limite}`,
     ]
     if (todas) args.push('--all')

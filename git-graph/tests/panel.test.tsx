@@ -20,10 +20,10 @@ const PANEL = {
 const SEP = '\x1f'
 // Historial falso: main con un merge de la rama "feature"
 const LOG = [
-  ['c3', 'c2 f1', 'Ana', '12/11/2026', 'HEAD -> main, origin/main, origin/HEAD', 'Merge branch feature'],
-  ['f1', 'c1', 'Luis', '11/11/2026', 'feature', 'Nueva pantalla'],
-  ['c2', 'c1', 'Ana', '10/11/2026', '', 'Arreglo del login'],
-  ['c1', '', 'Ana', '09/11/2026', 'tag: v1.0', 'Inicio'],
+  ['c3', 'c2 f1', 'Ana', '12/11/2026 16:03', 'HEAD -> main, origin/main, origin/HEAD', 'Merge branch feature'],
+  ['f1', 'c1', 'Luis', '11/11/2026 16:03', 'feature', 'Nueva pantalla'],
+  ['c2', 'c1', 'Ana', '10/11/2026 16:03', '', 'Arreglo del login'],
+  ['c1', '', 'Ana', '09/11/2026 16:03', 'tag: v1.0', 'Inicio'],
 ]
   .map(c => c.join(SEP))
   .join('\n')
@@ -120,6 +120,8 @@ test('un solo repo: sale desplegado con cambios, commit y grafo', async ($, on) 
   expect(src).not.toContain('origin/main')
   expect(src).not.toContain('origin/HEAD')
   expect(src.indexOf('Merge branch feature')).toBeLessThan(src.indexOf('main ☁'))
+  // Autor, fecha y hora en cada commit, con y sin etiquetas
+  expect(src.match(/· \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}</g)?.length).toBe(4)
   await ui.unmount()
 })
 
@@ -242,7 +244,7 @@ test('commit con mensaje: solo lo preparado y en la carpeta del repo', async ($,
 test('el grafo se desplaza con los botones y se detiene al final', async ($, on) => {
   const log = Array.from({ length: 40 }, (_, i) => {
     const n = 40 - i
-    return [`h${n}`, n > 1 ? `h${n - 1}` : '', 'Ana', '01/11/2026', '', `Commit ${n}`].join(SEP)
+    return [`h${n}`, n > 1 ? `h${n - 1}` : '', 'Ana', '01/11/2026 09:05', '', `Commit ${n}`].join(SEP)
   }).join('\n')
   const { reloj } = simular(on, { ...UNO, repos: { '/w': { status: STATUS, log } } })
   await $.session.start({ cwd: '/w', surface: 'desktop', isInteractive: true })
